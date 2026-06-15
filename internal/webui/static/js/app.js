@@ -168,6 +168,7 @@ function buildPalette(q) {
   NAV.forEach((n) => items.push({ kind: "Page", icon: n.icon, label: n.title, run: () => (location.hash = "#" + n.path) }));
   items.push(
     { kind: "Action", icon: "plus", label: "Add rule", run: () => { location.hash = "#/rules"; setTimeout(() => rules.openRuleEditor(null), 60); } },
+    { kind: "Action", icon: "threats", label: "Configure IDS/IPS", run: () => import("./views/ids.js").then((m) => m.openIdsEditor(() => location.reload())) },
     { kind: "Action", icon: "refresh", label: "Refresh threat intel feeds", run: async () => { try { const r = await api.refreshFeeds(); toast("Feeds refreshed", `${r.entries || 0} entries.`, "ok"); } catch (e) { toast("Failed", e.message, "bad"); } } },
     { kind: "Action", icon: "diff", label: "Commit pending changes", run: () => { if (session.dirty) commit(); else toast("Nothing to commit", "No pending changes.", "warn"); } },
     { kind: "Action", icon: "globe", label: "Toggle theme", run: () => setTheme(getTheme() === "dark" ? "light" : "dark") });

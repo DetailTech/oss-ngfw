@@ -8,11 +8,12 @@ import { session } from "../policy.js";
 import { pageHead, emptyState, pill, toast, openDrawer, closeDrawer, searchInput } from "../ui.js";
 import * as fmt from "../format.js";
 import { openRuleEditorPrefilled } from "./rules.js";
+import { openIdsEditor } from "./ids.js";
 
 let state = { q: "", sort: "bytes" };
 
 export async function render() {
-  const data = await api.flows(500);
+  const [data] = await Promise.all([api.flows(500), session.load()]);
   const flows = data.flows || [];
   const root = h("div", {});
   paint(root, flows);
@@ -25,7 +26,12 @@ function paint(root, flows) {
     h("button", { class: "btn", onclick: () => location.reload() }, h("span", { html: icon("refresh", 16) }), "Refresh")));
 
   if (!flows.length) {
-    root.appendChild(emptyState("traffic", "No flows yet", "Flow records appear once the inspection engine observes traffic. Enable IDS and generate traffic through the firewall."));
+    const ids = session.draft.ids || {};
+    root.appendChild(emptyState("traffic", "No flows yet",
+      ids.enabled
+        ? "The inspection engine is enabled but hasn't reported flows yet. Generate traffic through the firewall."
+        : "Flow records come from the inspection engine (Suricata). Enable IDS/IPS to start seeing flows here.",
+      ids.enabled ? null : h("button", { class: "btn primary", onclick: () => openIdsEditor(() => location.reload()) }, h("span", { html: icon("threats", 16) }), "Enable IDS/IPS")));
     return;
   }
 

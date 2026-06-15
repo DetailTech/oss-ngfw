@@ -7,24 +7,37 @@ import { session } from "../policy.js";
 import { pageHead, emptyState, pill, toast, openDrawer, closeDrawer, searchInput } from "../ui.js";
 import * as fmt from "../format.js";
 import { openRuleEditorPrefilled } from "./rules.js";
+import { openIdsEditor, idsStatusPill } from "./ids.js";
 
 let state = { q: "", sev: 0, action: "" };
 
 export async function render() {
-  const data = await api.alerts(500);
+  const [data] = await Promise.all([api.alerts(500), session.load()]);
   const alerts = data.alerts || [];
   const root = h("div", {});
   paint(root, alerts);
   return root;
 }
 
+function idsBtn(root, alerts) {
+  return h("button", { class: "btn", onclick: () => openIdsEditor(() => paint(root, alerts)) },
+    h("span", { html: icon("threats", 16) }), "IDS/IPS settings");
+}
+
 function paint(root, alerts) {
   clear(root);
-  root.appendChild(pageHead("Threats", `${alerts.length} recent IDS/IPS detections`,
-    h("button", { class: "btn", onclick: () => location.reload() }, h("span", { html: icon("refresh", 16) }), "Refresh")));
+  const ids = session.draft.ids || {};
+  root.appendChild(pageHead("Threats",
+    h("span", { class: "flex", style: { gap: "8px" } }, `${alerts.length} recent IDS/IPS detections`, h("span", {}, "·"), idsStatusPill(ids)),
+    h("span", { class: "flex", style: { gap: "8px" } }, idsBtn(root, alerts),
+      h("button", { class: "btn", onclick: () => location.reload() }, h("span", { html: icon("refresh", 16) }), "Refresh"))));
 
   if (!alerts.length) {
-    root.appendChild(emptyState("shield", "No detections", "The inspection engine has not logged any alerts. Enable IDS/IPS in the policy and generate traffic to see detections here."));
+    const why = ids.enabled
+      ? "The inspection engine is enabled but hasn't logged any alerts yet. Generate traffic through the firewall, or load rules (e.g. suricata-update)."
+      : "IDS/IPS is disabled, so no traffic is being inspected. Enable it to populate Threats and Traffic.";
+    root.appendChild(emptyState("shield", ids.enabled ? "No detections yet" : "Inspection is off", why,
+      h("button", { class: "btn primary", onclick: () => openIdsEditor(() => location.reload()) }, h("span", { html: icon("threats", 16) }), ids.enabled ? "IDS/IPS settings" : "Enable IDS/IPS")));
     return;
   }
 

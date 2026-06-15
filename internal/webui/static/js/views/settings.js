@@ -6,6 +6,7 @@ import { api, getToken, setToken } from "../api.js";
 import { session } from "../policy.js";
 import { pageHead, card, toast } from "../ui.js";
 import { getTheme, setTheme } from "../app.js";
+import { openIdsEditor, idsStatusPill } from "./ids.js";
 
 export async function render() {
   const [verR] = await Promise.allSettled([api.version(), session.load()]);
@@ -20,9 +21,20 @@ function paint(root, ver) {
   root.appendChild(pageHead("Settings", "System, dataplane, appearance, and access."));
   root.appendChild(h("div", { class: "grid cols-2" },
     systemCard(ver),
+    servicesCard(root, ver),
     appearanceCard(),
     networkCard(root, ver),
     accessCard()));
+}
+
+function servicesCard(root, ver) {
+  const ids = session.draft.ids || {};
+  return card(h("h2", {}, "Security services"),
+    h("div", { class: "flex", style: { justifyContent: "space-between", marginBottom: "12px" } },
+      h("div", {}, h("strong", {}, "IDS / IPS (Suricata) "), idsStatusPill(ids),
+        h("div", { class: "note" }, "Inspects traffic for threats; produces the Threats and Traffic data.")),
+      h("button", { class: "btn", onclick: () => openIdsEditor(() => paint(root, ver)) }, h("span", { html: icon("threats", 16) }), "Configure")),
+    h("div", { class: "note" }, "Routing (BGP/OSPF) and VPN (IPsec/WireGuard) are configured via ngfwctl or the API this release; view their status under Routing & VPN."));
 }
 
 function systemCard(ver) {
