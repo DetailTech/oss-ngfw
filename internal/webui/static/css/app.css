@@ -66,6 +66,10 @@ html[data-theme="light"] {
 }
 
 * { box-sizing: border-box; }
+/* The [hidden] attribute must win over component display rules below
+   (.palette-scrim/.drawer/.candidate-bar set display:flex, which would
+   otherwise override the UA [hidden]{display:none}). */
+[hidden] { display: none !important; }
 html, body { height: 100%; }
 body {
   margin: 0; font-family: var(--font-sans); font-size: 14px; line-height: 1.5;
