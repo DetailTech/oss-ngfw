@@ -60,7 +60,7 @@ NAV.forEach((n) => router.add(n.path, n));
 
 async function renderRoute(r) {
   currentRoute = r;
-  const n = r.route;
+  const n = r.route.handler; // the NAV entry registered with router.add
   highlightNav(n.path);
   $("#crumb").textContent = n.crumb || n.title;
   document.title = "OpenNGFW · " + (n.crumb || n.title);
