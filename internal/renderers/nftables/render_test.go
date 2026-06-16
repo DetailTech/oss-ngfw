@@ -107,3 +107,28 @@ func TestGoldensPassNftCheck(t *testing.T) {
 		})
 	}
 }
+
+func TestForwardQueueFanout(t *testing.T) {
+	base := &compiler.IR{
+		Zones: []compiler.ZoneIR{{Name: "lan", Interfaces: []string{"eth0"}}},
+		IDs:   &compiler.IDsIR{Prevent: true, QueueNum: 2},
+	}
+	// Single queue keeps the simple form.
+	base.IDs.QueueCount = 1
+	got, err := Render(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "queue flags bypass to 2 ") {
+		t.Errorf("single-queue form missing:\n%s", got)
+	}
+	// Multiple queues fan out across the range.
+	base.IDs.QueueCount = 4
+	got, err = Render(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "queue flags bypass,fanout to 2-5 ") {
+		t.Errorf("fanout range missing:\n%s", got)
+	}
+}

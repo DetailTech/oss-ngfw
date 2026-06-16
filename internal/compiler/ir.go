@@ -111,6 +111,11 @@ type IDsIR struct {
 	HomeNets   []netip.Prefix
 	RuleFiles  []string
 	QueueNum   uint16
+	// QueueCount is the number of consecutive NFQUEUEs (base QueueNum) the
+	// inline IPS fans out across, one per Suricata worker, for multi-core
+	// throughput. 0/1 means a single queue. Set by the render pipeline
+	// from the host CPU count; the pure renderers just consume it.
+	QueueCount uint16
 }
 
 // TelemetryIR is the resolved telemetry configuration; nil when disabled.

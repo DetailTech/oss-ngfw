@@ -127,3 +127,20 @@ func TestRenderDerivesPacketSizeFromMTU(t *testing.T) {
 		t.Error("default-packet-size must be absent when no MTU is managed")
 	}
 }
+
+func TestRenderPreventMultiQueue(t *testing.T) {
+	ir := detectIR()
+	ir.IDs.Prevent = true
+	ir.IDs.QueueNum = 0
+	ir.IDs.QueueCount = 4
+	got, err := Render(ir, Options{RulesDir: "/r", LogDir: "/l"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := string(got)
+	for _, want := range []string{"# openngfw-queue-count: 4", "runmode: workers", "fail-open: yes", "mpm-algo: auto"} {
+		if !strings.Contains(cfg, want) {
+			t.Errorf("config missing %q:\n%s", want, cfg)
+		}
+	}
+}

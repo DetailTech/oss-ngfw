@@ -28,6 +28,10 @@ type Options struct {
 	LogDir string
 	// VectorDataDir is Vector's disk-buffer directory.
 	VectorDataDir string
+	// InspectionWorkers is how many NFQUEUEs the inline IPS fans out
+	// across (one Suricata worker each) for multi-core throughput.
+	// Typically the host CPU count; 0 or 1 means a single queue.
+	InspectionWorkers int
 }
 
 // DefaultOptions derives engine paths from controld's data/log dirs.
@@ -55,6 +59,15 @@ func RenderAll(p *openngfwv1.Policy, opts Options) (map[string][]byte, error) {
 	ir, err := compiler.Compile(p)
 	if err != nil {
 		return nil, err
+	}
+	// Resolve the inline-IPS queue fan-out from node config (the pure
+	// renderers stay deterministic; this is where host facts enter).
+	if ir.IDs != nil && ir.IDs.Prevent {
+		workers := opts.InspectionWorkers
+		if workers < 1 {
+			workers = 1
+		}
+		ir.IDs.QueueCount = uint16(workers)
 	}
 	out := map[string][]byte{}
 

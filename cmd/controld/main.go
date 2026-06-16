@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -88,6 +89,13 @@ func run(cfg config) error {
 	defer func() { _ = st.Close() }()
 
 	opts := renderers.DefaultOptions(dataDir, logDir)
+	// Fan the inline IPS across the host's CPUs (one NFQUEUE + Suricata
+	// worker each), capped so very large hosts don't create excessive
+	// queues. Single-CPU hosts keep one queue.
+	opts.InspectionWorkers = runtime.NumCPU()
+	if opts.InspectionWorkers > 16 {
+		opts.InspectionWorkers = 16
+	}
 
 	var sup *engines.Supervisor
 	if dryRun {

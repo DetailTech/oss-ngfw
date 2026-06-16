@@ -53,9 +53,17 @@ func Render(ir *compiler.IR) ([]byte, error) {
 	b.WriteString("\t\ttype filter hook forward priority filter; policy drop;\n")
 	// Inline IPS: every forwarded packet visits Suricata via NFQUEUE
 	// before policy evaluation (stream reassembly needs the whole flow).
-	// "bypass" fails open if Suricata is not consuming the queue.
+	// "bypass" fails open if Suricata is not consuming the queue. With
+	// more than one queue we add "fanout" so the kernel hashes flows
+	// across the queue range (one Suricata worker per queue) for
+	// multi-core throughput; a single queue keeps the simpler form.
 	if ir.IDs != nil && ir.IDs.Prevent {
-		fmt.Fprintf(&b, "\t\tcounter queue flags bypass to %d comment \"ips-inspect\"\n", ir.IDs.QueueNum)
+		if ir.IDs.QueueCount > 1 {
+			last := ir.IDs.QueueNum + ir.IDs.QueueCount - 1
+			fmt.Fprintf(&b, "\t\tcounter queue flags bypass,fanout to %d-%d comment \"ips-inspect\"\n", ir.IDs.QueueNum, last)
+		} else {
+			fmt.Fprintf(&b, "\t\tcounter queue flags bypass to %d comment \"ips-inspect\"\n", ir.IDs.QueueNum)
+		}
 	}
 	// MSS clamp sits before the established accept so both SYN and the
 	// returning SYN-ACK are rewritten (mixed-MTU paths: jumbo inside,

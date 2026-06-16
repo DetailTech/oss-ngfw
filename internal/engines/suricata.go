@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -39,12 +40,13 @@ func (s *Suricata) bin() string {
 }
 
 type suricataMode struct {
-	mode     string
-	queueNum string
+	mode       string
+	queueNum   string
+	queueCount int
 }
 
 func parseMode(config []byte) suricataMode {
-	m := suricataMode{mode: "disabled", queueNum: "0"}
+	m := suricataMode{mode: "disabled", queueNum: "0", queueCount: 1}
 	sc := bufio.NewScanner(bytes.NewReader(config))
 	for sc.Scan() {
 		line := sc.Text()
@@ -53,6 +55,11 @@ func parseMode(config []byte) suricataMode {
 		}
 		if v, ok := strings.CutPrefix(line, "# openngfw-queue: "); ok {
 			m.queueNum = strings.TrimSpace(v)
+		}
+		if v, ok := strings.CutPrefix(line, "# openngfw-queue-count: "); ok {
+			if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 {
+				m.queueCount = n
+			}
 		}
 	}
 	return m
@@ -134,7 +141,17 @@ func (s *Suricata) Apply(_ context.Context, config []byte) error {
 	case "detect":
 		return s.proc.restart(s.bin(), "-c", cfgPath, "--af-packet")
 	case "prevent":
-		return s.proc.restart(s.bin(), "-c", cfgPath, "-q", mode.queueNum)
+		// One -q per NFQUEUE in the fan-out range [base, base+count);
+		// the runmode:workers config gives each its own worker thread.
+		base, err := strconv.Atoi(mode.queueNum)
+		if err != nil {
+			return fmt.Errorf("invalid queue number %q: %w", mode.queueNum, err)
+		}
+		args := []string{"-c", cfgPath}
+		for i := 0; i < mode.queueCount; i++ {
+			args = append(args, "-q", strconv.Itoa(base+i))
+		}
+		return s.proc.restart(s.bin(), args...)
 	default:
 		return fmt.Errorf("unknown suricata mode %q", mode.mode)
 	}
